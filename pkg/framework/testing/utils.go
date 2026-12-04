@@ -27,6 +27,10 @@ func InitFrameworkHandle(
 ) (*frameworkfake.HandleImpl, *evictions.PodEvictor, error) {
 	sharedInformerFactory := informers.NewSharedInformerFactory(client, 0)
 	podInformer := sharedInformerFactory.Core().V1().Pods().Informer()
+	// The descheduler registers the Nodes informer before starting the factory;
+	// create it here too so plugins that read nodes from the lister see a
+	// synced cache in tests.
+	_ = sharedInformerFactory.Core().V1().Nodes().Informer()
 	podsAssignedToNode, err := podutil.BuildGetPodsAssignedToNodeFunc(podInformer)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build get pods assigned to node function error: %v", err)

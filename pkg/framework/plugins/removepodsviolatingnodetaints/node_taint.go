@@ -23,6 +23,7 @@ import (
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/sets"
+	corelisters "k8s.io/client-go/listers/core/v1"
 	"k8s.io/klog/v2"
 
 	"sigs.k8s.io/descheduler/pkg/descheduler/evictions"
@@ -40,6 +41,7 @@ type RemovePodsViolatingNodeTaints struct {
 	args           *RemovePodsViolatingNodeTaintsArgs
 	taintFilterFnc func(taint *v1.Taint) bool
 	podFilter      podutil.FilterFunc
+	nodeLister     corelisters.NodeLister
 }
 
 var _ frameworktypes.DeschedulePlugin = &RemovePodsViolatingNodeTaints{}
@@ -97,6 +99,7 @@ func New(ctx context.Context, args runtime.Object, handle frameworktypes.Handle)
 		podFilter:      podFilter,
 		args:           nodeTaintsArgs,
 		taintFilterFnc: taintFilterFnc,
+		nodeLister:     handle.SharedInformerFactory().Core().V1().Nodes().Lister(),
 	}, nil
 }
 
@@ -121,7 +124,16 @@ func (d *RemovePodsViolatingNodeTaints) Deschedule(ctx context.Context, nodes []
 		totalPods := len(pods)
 	loop:
 		for i := 0; i < totalPods; i++ {
-			if !utils.TolerationsTolerateTaintsWithFilter(ctx, pods[i].Spec.Tolerations, node.Spec.Taints, d.taintFilterFnc) {
+			// The node list is a snapshot taken when the cycle started, and
+			// draining a large node takes a while. Read the node again from the
+			// informer cache so a taint removed mid-cycle stops the evictions of
+			// the remaining pods instead of evicting them from the stale taints.
+			currentNode, err := d.nodeLister.Get(node.Name)
+			if err != nil {
+				logger.Error(err, "unable to read the node from the informer cache", "node", klog.KObj(node))
+				break
+			}
+			if !utils.TolerationsTolerateTaintsWithFilter(ctx, pods[i].Spec.Tolerations, currentNode.Spec.Taints, d.taintFilterFnc) {
 				logger.V(2).Info("Not all taints with NoSchedule effect are tolerated after update for pod on node", "pod", klog.KObj(pods[i]), "node", klog.KObj(node))
 				err := d.handle.Evictor().Evict(ctx, pods[i], evictions.EvictOptions{StrategyName: PluginName})
 				if err == nil {
