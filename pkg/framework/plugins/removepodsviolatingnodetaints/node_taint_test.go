@@ -518,6 +518,66 @@ func TestDeletePodsViolatingNodeTaints(t *testing.T) {
 	}
 }
 
+func TestDescheduleUsesCurrentNodeTaints(t *testing.T) {
+	tests := map[string]struct {
+		// staleTaint is on the node snapshot handed to the plugin; the informer
+		// cache holds currentTaint.
+		staleTaint   bool
+		currentTaint bool
+		wantEvicted  uint
+	}{
+		"taint removed while draining stops the evictions": {
+			staleTaint:   true,
+			currentTaint: false,
+			wantEvicted:  0,
+		},
+		"taint still present evicts the pod": {
+			staleTaint:   true,
+			currentTaint: true,
+			wantEvicted:  1,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			staleNode := buildTestNode(nodeName1, nil)
+			if tc.staleTaint {
+				withTestTaint1(staleNode)
+			}
+			currentNode := buildTestNode(nodeName1, nil)
+			if tc.currentTaint {
+				withTestTaint1(currentNode)
+			}
+			pod := buildTestPodWithNormalOwnerRef("p1", nodeName1, nil)
+
+			fakeClient := fake.NewSimpleClientset(currentNode, pod)
+			handle, podEvictor, err := frameworktesting.InitFrameworkHandle(
+				ctx,
+				fakeClient,
+				evictions.NewOptions(),
+				defaultevictor.DefaultEvictorArgs{},
+				nil,
+			)
+			if err != nil {
+				t.Fatalf("Unable to initialize a framework handle: %v", err)
+			}
+
+			plugin, err := New(ctx, &RemovePodsViolatingNodeTaintsArgs{}, handle)
+			if err != nil {
+				t.Fatalf("Unable to initialize the plugin: %v", err)
+			}
+
+			plugin.(frameworktypes.DeschedulePlugin).Deschedule(ctx, []*v1.Node{staleNode})
+			if got := podEvictor.TotalEvicted(); got != tc.wantEvicted {
+				t.Errorf("evicted %d pods, want %d", got, tc.wantEvicted)
+			}
+		})
+	}
+}
+
 func TestToleratesTaint(t *testing.T) {
 	testCases := []struct {
 		description     string
