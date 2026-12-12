@@ -232,9 +232,26 @@ func (h *HighNodeUtilization) Balance(ctx context.Context, nodes []*v1.Node) *fr
 		return nil
 	}
 
+	// sorts the nodes by the usage in ascending order.
+	sortNodesByUsage(lowNodes, true)
+
+	// when every node is underutilized there is no appropriately utilized
+	// node to receive the evicted pods. instead of doing nothing we only
+	// evict from the least utilized node and let the remaining schedulable
+	// nodes receive its pods. this makes the plugin drain one node per run.
+	sourceNodes := lowNodes
 	if len(lowNodes) == len(nodes) {
-		logger.V(1).Info("All nodes are underutilized, nothing to do here")
-		return nil
+		logger.V(1).Info(
+			"All nodes are underutilized, evicting only from the least utilized one",
+			"node", klog.KObj(lowNodes[0].node),
+		)
+		sourceNodes = lowNodes[:1]
+		for _, info := range lowNodes[1:] {
+			if nodeutil.IsNodeUnschedulable(info.node) {
+				continue
+			}
+			schedulableNodes = append(schedulableNodes, info)
+		}
 	}
 
 	if len(schedulableNodes) == 0 {
@@ -254,13 +271,10 @@ func (h *HighNodeUtilization) Balance(ctx context.Context, nodes []*v1.Node) *fr
 		return true
 	}
 
-	// sorts the nodes by the usage in ascending order.
-	sortNodesByUsage(lowNodes, true)
-
 	evictPodsFromSourceNodes(
 		ctx,
 		h.args.EvictableNamespaces,
-		lowNodes,
+		sourceNodes,
 		schedulableNodes,
 		h.handle.Evictor(),
 		evictions.EvictOptions{StrategyName: HighNodeUtilizationPluginName},
