@@ -36,6 +36,7 @@ const (
 	nodeWithLabelsName              = "nodeWithLabels"
 	nodeWithoutLabelsName           = "nodeWithoutLabels"
 	unschedulableNodeWithLabelsName = "unschedulableNodeWithLabels"
+	fullNodeWithLabelsName          = "fullNodeWithLabels"
 	nodeLabelKey                    = "kubernetes.io/desiredNode"
 	nodeLabelValue                  = "yes"
 )
@@ -57,6 +58,12 @@ func buildUnschedulableNodeWithLabels() *v1.Node {
 		setNodeDesiredNodeLabel(node)
 		node.Spec.Unschedulable = true
 	})
+}
+
+func buildFullNodeWithLabels() *v1.Node {
+	// The node carries the desired label, but has no allocatable resources,
+	// so no additional pod can be scheduled onto it.
+	return test.BuildTestNode(fullNodeWithLabelsName, 0, 0, 0, setNodeDesiredNodeLabel)
 }
 
 func TestRemovePodsViolatingNodeAffinity(t *testing.T) {
@@ -419,6 +426,44 @@ func TestRemovePodsViolatingNodeAffinity(t *testing.T) {
 			},
 			maxPodsToEvictPerNode: &uint1,
 			nodefit:               true,
+		},
+		{
+			description:             "Pod is scheduled on node without matching labels, unschedulable node with matching labels available, should not evict [preferred affinity]",
+			expectedEvictedPodCount: 0,
+			args: RemovePodsViolatingNodeAffinityArgs{
+				NodeAffinityType: []string{"preferredDuringSchedulingIgnoredDuringExecution"},
+			},
+			pods: addPodsToNode(nodeWithoutLabelsName, nil, "preferredDuringSchedulingIgnoredDuringExecution"),
+			nodes: []*v1.Node{
+				buildTestNode(nodeWithoutLabelsName, nil),
+				buildUnschedulableNodeWithLabels(),
+			},
+		},
+		{
+			description:             "Pod is scheduled on node without matching labels, node with matching labels but without enough resources available, should not evict [preferred affinity]",
+			expectedEvictedPodCount: 0,
+			args: RemovePodsViolatingNodeAffinityArgs{
+				NodeAffinityType: []string{"preferredDuringSchedulingIgnoredDuringExecution"},
+			},
+			pods: addPodsToNode(nodeWithoutLabelsName, nil, "preferredDuringSchedulingIgnoredDuringExecution"),
+			nodes: []*v1.Node{
+				buildTestNode(nodeWithoutLabelsName, nil),
+				buildFullNodeWithLabels(),
+				buildTestNode(nodeWithLabelsName, nil),
+			},
+		},
+		{
+			description:             "Pod is scheduled on node without matching labels, unschedulable and schedulable nodes with matching labels available, should be evicted [preferred affinity]",
+			expectedEvictedPodCount: 1,
+			args: RemovePodsViolatingNodeAffinityArgs{
+				NodeAffinityType: []string{"preferredDuringSchedulingIgnoredDuringExecution"},
+			},
+			pods: addPodsToNode(nodeWithoutLabelsName, nil, "preferredDuringSchedulingIgnoredDuringExecution"),
+			nodes: []*v1.Node{
+				buildTestNode(nodeWithoutLabelsName, nil),
+				buildUnschedulableNodeWithLabels(),
+				buildTestNode(nodeWithLabelsName, setNodeDesiredNodeLabel),
+			},
 		},
 	}
 

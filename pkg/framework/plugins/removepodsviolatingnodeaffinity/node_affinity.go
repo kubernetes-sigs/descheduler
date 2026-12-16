@@ -101,12 +101,26 @@ func (d *RemovePodsViolatingNodeAffinity) Deschedule(ctx context.Context, nodes 
 			err = d.processNodes(ctx, nodes, filterFunc)
 		case "preferredDuringSchedulingIgnoredDuringExecution":
 			// In this specific case, the pod must have a better fit on another node than
-			// in the current one based on the preferred node affinity
+			// in the current one based on the preferred node affinity. Only nodes the
+			// pod can be scheduled on are considered to avoid eviction loops.
 			filterFunc := func(pod *v1.Pod, node *v1.Node, nodes []*v1.Node) bool {
-				return utils.PodHasNodeAffinity(pod, utils.PreferredDuringSchedulingIgnoredDuringExecution) &&
-					d.handle.Evictor().Filter(pod) &&
-					nodeutil.PodFitsAnyNode(d.handle.GetPodsAssignedToNodeFunc(), pod, nodes) &&
-					(nodeutil.GetBestNodeWeightGivenPodPreferredAffinity(pod, nodes) > nodeutil.GetNodeWeightGivenPodPreferredAffinity(pod, node))
+				if !utils.PodHasNodeAffinity(pod, utils.PreferredDuringSchedulingIgnoredDuringExecution) ||
+					!d.handle.Evictor().Filter(pod) {
+					return false
+				}
+				currentWeight := nodeutil.GetNodeWeightGivenPodPreferredAffinity(pod, node)
+				for _, candidateNode := range nodes {
+					if candidateNode.Name == node.Name {
+						continue
+					}
+					if nodeutil.GetNodeWeightGivenPodPreferredAffinity(pod, candidateNode) <= currentWeight {
+						continue
+					}
+					if nodeutil.PodFitsCurrentNode(ctx, d.handle.GetPodsAssignedToNodeFunc(), pod, candidateNode) {
+						return true
+					}
+				}
+				return false
 			}
 			err = d.processNodes(ctx, nodes, filterFunc)
 		default:
