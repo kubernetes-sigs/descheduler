@@ -466,7 +466,10 @@ Any node above `thresholds` is considered appropriately utilized and is not cons
 The `thresholds` param could be tuned as per your cluster requirements. Note that this
 strategy evicts pods from `underutilized nodes` (those with usage below `thresholds`)
 so that they can be recreated in appropriately utilized nodes.
-The strategy will abort if any number of `underutilized nodes` or `appropriately utilized nodes` is zero.
+The strategy will abort if there are no `underutilized nodes`, or if there is no schedulable node to receive the
+evicted pods.
+If every node is underutilized, the strategy evicts pods only from the least utilized node, one node per run, and the
+other nodes are the ones expected to receive them. Pods are evicted while the remaining nodes still have room for them.
 
 To control pod eviction from underutilized nodes, use the `evictionModes`
 array. A lenient policy, which evicts pods regardless of their resource
