@@ -70,6 +70,8 @@ type RemovePodsViolatingTopologySpreadConstraint struct {
 	handle    frameworktypes.Handle
 	args      *RemovePodsViolatingTopologySpreadConstraintArgs
 	podFilter podutil.FilterFunc
+	// defaultConstraints are read from args.SchedulerConfigFile
+	defaultConstraints []v1.TopologySpreadConstraint
 }
 
 var _ frameworktypes.BalancePlugin = &RemovePodsViolatingTopologySpreadConstraint{}
@@ -98,11 +100,17 @@ func New(ctx context.Context, args runtime.Object, handle frameworktypes.Handle)
 		return nil, fmt.Errorf("error initializing pod filter function: %v", err)
 	}
 
+	defaultConstraints, err := readDefaultConstraints(pluginArgs.SchedulerConfigFile)
+	if err != nil {
+		return nil, fmt.Errorf("error reading scheduler default constraints: %v", err)
+	}
+
 	return &RemovePodsViolatingTopologySpreadConstraint{
-		logger:    logger,
-		handle:    handle,
-		podFilter: podFilter,
-		args:      pluginArgs,
+		logger:             logger,
+		handle:             handle,
+		podFilter:          podFilter,
+		args:               pluginArgs,
+		defaultConstraints: defaultConstraints,
 	}, nil
 }
 
@@ -153,7 +161,7 @@ func (d *RemovePodsViolatingTopologySpreadConstraint) Balance(ctx context.Contex
 		// ...where there is a topology constraint
 		var namespaceTopologySpreadConstraints []topologySpreadConstraint
 		for _, pod := range namespacedPods[namespace] {
-			for _, constraint := range pod.Spec.TopologySpreadConstraints {
+			for _, constraint := range d.podConstraints(pod) {
 				// Ignore topology constraints if they are not included
 				if !allowedConstraints.Has(constraint.WhenUnsatisfiable) {
 					continue
