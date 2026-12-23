@@ -33,4 +33,8 @@ type RemovePodsViolatingTopologySpreadConstraintArgs struct {
 	LabelSelector          *metav1.LabelSelector              `json:"labelSelector,omitempty"`
 	Constraints            []v1.UnsatisfiableConstraintAction `json:"constraints,omitempty"`
 	TopologyBalanceNodeFit *bool                              `json:"topologyBalanceNodeFit,omitempty"`
+	// SchedulerConfigFile is the path of a KubeSchedulerConfiguration file. When set, the
+	// PodTopologySpread defaultConstraints of the default-scheduler profile are applied to
+	// pods that do not declare their own topologySpreadConstraints, like kube-scheduler does.
+	SchedulerConfigFile string `json:"schedulerConfigFile,omitempty"`
 }

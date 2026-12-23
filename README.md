@@ -700,6 +700,13 @@ topologyBalanceNodeFit: false
 
 Strategy parameter `labelSelector` is not utilized when balancing topology domains and is only applied during eviction to determine if the pod can be evicted.
 
+The `schedulerConfigFile` arg is the path of the `KubeSchedulerConfiguration` file used by the scheduler.
+When it is set, the `PodTopologySpread` `defaultConstraints` of the `default-scheduler` profile are applied to pods
+that do not declare `topologySpreadConstraints`, as [cluster-level default constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/#cluster-level-default-constraints).
+Only pods owned by a ReplicaSet, a StatefulSet or a ReplicationController get them, and the label selector is built
+from the pod labels, without the labels that differ between pods of the same workload.
+The file must be the one the scheduler uses, otherwise the descheduler and the scheduler can disagree and evict pods in a loop.
+
 [Supported Constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/#spread-constraint-definition) fields:
 
 |Name|Supported?|
@@ -721,6 +728,7 @@ Strategy parameter `labelSelector` is not utilized when balancing topology domai
 |`labelSelector`|(see [label filtering](#label-filtering))|
 |`constraints`|(see [whenUnsatisfiable](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.27/#topologyspreadconstraint-v1-core))||
 |`topologyBalanceNodeFit`|bool|default `true`. [node fit filtering](#node-fit-filtering) when balancing topology domains|
+|`schedulerConfigFile`|string|path of a `KubeSchedulerConfiguration` file to read cluster-level default constraints from|
 
 **Example:**
 
