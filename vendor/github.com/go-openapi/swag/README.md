@@ -5,7 +5,7 @@
 <!-- Badges: release & docker images  -->
 <!-- Badges: code quality  -->
 <!-- Badges: license & compliance -->
-[![Release][release-badge]][release-url] [![Go Report Card][gocard-badge]][gocard-url] [![CodeFactor Grade][codefactor-badge]][codefactor-url] [![License][license-badge]][license-url]
+[![Release][release-badge]][release-url] [![CodeFactor Grade][codefactor-badge]][codefactor-url] [![License][license-badge]][license-url]
 <!-- Badges: documentation & support -->
 <!-- Badges: others & stats -->
 [![GoDoc][godoc-badge]][godoc-url] [![Discord Channel][discord-badge]][discord-url] [![go version][goversion-badge]][goversion-url] ![Top language][top-badge] ![Commits since latest release][commits-badge]
@@ -31,6 +31,11 @@ You may also use it standalone for your projects.
 * [Roadmap](#roadmap)
 
 ## Announcements
+
+* **2026-12-6** : the `mangling` module is now frozen. A new API for mangling strings is
+  now available at [`codegen/mangling`][mangling-url]. `go-swagger` and `codescan` have now switched
+  to the new mangler (`go-swagger` still offers backward-compatible calls to `go-openapi/swag/mangling`.
+  The `mangling` module will be deprecated next year.
 
 * **2025-12-19** : new community chat on discord
   * a new discord community channel is available to be notified of changes and support users
@@ -65,17 +70,17 @@ Child modules will continue to evolve and some new ones may be added in the futu
 | Module        | Content | Main features |
 |---------------|---------|---------------|
 | `cmdutils`     | utilities to work with CLIs ||
-| `conv`        | type conversion utilities | convert between values and pointers for any types<br />convert from string to builtin types (wraps `strconv`)<br />require `./typeutils` (test dependency)<br /> |
+| `conv`        | type conversion utilities | convert between values and pointers for any types<br />convert from string to builtin types (wraps `strconv`)<br />convert a decimal number to the go type that can hold it<br />require `./typeutils` (test dependency)<br /> |
 | `fileutils`   | file utilities | |
 | `jsonname`    | JSON utilities (deprecated) | infer JSON names from `go` properties<br />use `github.com/go-openapi/jsonpointer/jsonname` instead |
 | `jsonutils`   | JSON utilities | fast json concatenation<br />read and write JSON from and to dynamic `go` data structures<br />~require `github.com/mailru/easyjson`~<br /> |
 | `loading`     | file loading | load from file or http<br />require `./yamlutils`<br /> |
-| `mangling`    | safe name generation | name mangling for `go`<br /> |
+| `mangling`    | safe name generation (**frozen**)| name mangling for `go`<br />superseded by [`codegen/mangling`][mangling-url] |
 | `netutils`    | networking utilities | host, port from address<br /> |
 | `pools`       | utilities to work with sync.Pools | |
 | `stringutils` | `string` utilities | search in slice (with case-insensitive)<br />split/join query parameters as arrays<br /> |
 | `typeutils`   | `go` types utilities | check the zero value for any type<br />safe check for a nil value<br /> |
-| `yamlutils`   | YAML utilities | converting YAML to JSON<br />loading YAML into a dynamic YAML document<br />maintaining the original order of keys in YAML objects<br />require `./jsonutils`<br />~require `github.com/mailru/easyjson`~<br />require `go.yaml.in/yaml/v3`<br /> |
+| `yamlutils`   | YAML utilities | converting YAML to JSON, with the original order of keys<br />require `./jsonutils`<br />~require `github.com/mailru/easyjson`~<br />require `github.com/go-openapi/go-yaml`<br />require `go.yaml.in/yaml/v3`<br /> |
 
 ---
 
@@ -84,7 +89,7 @@ Child modules will continue to evolve and some new ones may be added in the futu
 The root module `github.com/go-openapi/swag` at the repo level maintains a few
 dependencies outside of the standard library.
 
-* YAML utilities depend on `go.yaml.in/yaml/v3`
+* YAML utilities depend on `github.com/go-openapi/go-yaml`, and on `go.yaml.in/yaml/v3` for the deprecated `YAMLMapSlice`
 * JSON utilities depend on their registered adapter module:
     * by default, only the standard library is used
     * `github.com/mailru/easyjson` is now only a dependency for module
@@ -197,8 +202,6 @@ Maintainers can cut a new release by either:
 [gomod-badge]: https://badge.fury.io/go/github.com%2Fgo-openapi%2Fswag.svg
 [gomod-url]: https://badge.fury.io/go/github.com%2Fgo-openapi%2Fswag
 <!-- Badges: code quality  -->
-[gocard-badge]: https://goreportcard.com/badge/github.com/go-openapi/swag
-[gocard-url]: https://goreportcard.com/report/github.com/go-openapi/swag
 [codefactor-badge]: https://img.shields.io/codefactor/grade/github/go-openapi/swag
 [codefactor-url]: https://www.codefactor.io/repository/github/go-openapi/swag
 <!-- Badges: documentation & support -->
@@ -221,3 +224,4 @@ Maintainers can cut a new release by either:
 [contributing-doc-site]: https://go-openapi.github.io/doc-site/contributing/contributing/index.html
 [maintainers-doc-site]: https://go-openapi.github.io/doc-site/maintainers/index.html
 [style-doc-site]: https://go-openapi.github.io/doc-site/contributing/style/index.html
+[mangling-url]: https://github.com/go-openapi/codegen/tree/master/mangling
