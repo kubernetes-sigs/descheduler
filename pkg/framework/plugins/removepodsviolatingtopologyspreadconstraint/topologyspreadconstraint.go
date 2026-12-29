@@ -122,8 +122,8 @@ func (d *RemovePodsViolatingTopologySpreadConstraint) Balance(ctx context.Contex
 
 	// 1. for each namespace for which there is Topology Constraint
 	// 2. for each TopologySpreadConstraint in that namespace
-	//  { find all evictable pods in that namespace
-	//  { 3. for each evictable pod in that namespace
+	//  { find all pods in that namespace
+	//  { 3. for each pod in that namespace
 	// 4. If the pod matches this TopologySpreadConstraint LabelSelector
 	// 5. If the pod nodeName is present in the nodeMap
 	// 6. create a topoPair with key as this TopologySpreadConstraint.TopologyKey and value as this pod's Node Label Value for this TopologyKey
@@ -135,7 +135,7 @@ func (d *RemovePodsViolatingTopologySpreadConstraint) Balance(ctx context.Contex
 	logger.V(1).Info("Processing namespaces for topology spread constraints")
 	podsForEviction := make(map[*v1.Pod]struct{})
 
-	pods, err := podutil.ListPodsOnNodes(nodes, d.handle.GetPodsAssignedToNodeFunc(), d.podFilter)
+	pods, err := podutil.ListPodsOnNodes(nodes, d.handle.GetPodsAssignedToNodeFunc(), nil)
 	if err != nil {
 		return &frameworktypes.Status{
 			Err: fmt.Errorf("error listing all pods: %v", err),
@@ -191,7 +191,7 @@ func (d *RemovePodsViolatingTopologySpreadConstraint) Balance(ctx context.Contex
 				}
 			}
 
-			// 3. for each evictable pod in that namespace
+			// 3. for each pod in that namespace
 			// (this loop is where we count the number of pods per topologyValue that match this constraint's selector)
 			var sumPods float64
 			for _, pod := range namespacedPods[namespace] {
